@@ -46,21 +46,28 @@ let parse input =
 let count_squares grid =
   let height = Array.length grid in
   let width = if height = 0 then 0 else Array.length grid.(0) in
-  let total = ref 0 in
-  for row = 0 to height - 1 do
-    for column = 0 to width - 1 do
-      if grid.(row).(column) then
-        let max_side = min (height - 1 - row) (width - 1 - column) in
-        for side = 1 to max_side do
-          if
-            grid.(row).(column + side)
-            && grid.(row + side).(column)
-            && grid.(row + side).(column + side)
-          then incr total
-        done
-    done
-  done;
-  !total
+  let count_from row column =
+    let max_side = min (height - 1 - row) (width - 1 - column) in
+    let rec sides side total =
+      if side > max_side then total
+      else
+        let complete =
+          grid.(row).(column + side)
+          && grid.(row + side).(column)
+          && grid.(row + side).(column + side)
+        in
+        sides (side + 1) (if complete then total + 1 else total)
+    in
+    sides 1 0
+  in
+  Array.mapi
+    (fun row cells ->
+      Array.mapi
+        (fun column tree -> if tree then count_from row column else 0)
+        cells
+      |> Array.fold_left ( + ) 0)
+    grid
+  |> Array.fold_left ( + ) 0
 
 (** [part1 input] counts all corner squares in the map.
 
@@ -70,15 +77,15 @@ let part1 input = count_squares (parse input)
 
 (** [tree_points grid] lists the coordinates of every tree in the map. *)
 let tree_points grid =
-  let height = Array.length grid in
-  let width = if height = 0 then 0 else Array.length grid.(0) in
-  let points = ref [] in
-  for row = 0 to height - 1 do
-    for column = 0 to width - 1 do
-      if grid.(row).(column) then points := (row, column) :: !points
-    done
-  done;
-  Array.of_list !points
+  Array.mapi
+    (fun row cells ->
+      Array.mapi
+        (fun column tree -> if tree then Some (row, column) else None)
+        cells)
+    grid
+  |> Array.to_list
+  |> List.concat_map Array.to_list
+  |> List.filter_map Fun.id |> Array.of_list
 
 (** [count_rotated grid] counts squares at any rotation whose four corners are
     trees.
@@ -97,24 +104,24 @@ let count_rotated grid =
   let in_bounds row column =
     row >= 0 && row < height && column >= 0 && column < width
   in
-  let total = ref 0 in
-  Array.iter
-    (fun (ar, ac) ->
-      Array.iter
-        (fun (br, bc) ->
-          let v_row = br - ar and v_col = bc - ac in
-          if v_row <> 0 || v_col <> 0 then
-            let cr = br - v_col and cc = bc + v_row in
-            let dr = ar - v_col and dc = ac + v_row in
-            if
-              in_bounds cr cc && in_bounds dr dc
-              && grid.(cr).(cc)
-              && grid.(dr).(dc)
-            then incr total)
-        points)
-    points;
-  if !total mod 4 <> 0 then failwith "square count is not divisible by 4";
-  !total / 4
+  let completes (ar, ac) (br, bc) =
+    let v_row = br - ar and v_col = bc - ac in
+    if v_row = 0 && v_col = 0 then false
+    else
+      let cr = br - v_col and cc = bc + v_row in
+      let dr = ar - v_col and dc = ac + v_row in
+      in_bounds cr cc && in_bounds dr dc && grid.(cr).(cc) && grid.(dr).(dc)
+  in
+  let total =
+    Array.fold_left
+      (fun total a ->
+        Array.fold_left
+          (fun total b -> if completes a b then total + 1 else total)
+          total points)
+      0 points
+  in
+  if total mod 4 <> 0 then failwith "square count is not divisible by 4";
+  total / 4
 
 (** [part2 input] counts all squares regardless of rotation.
 
