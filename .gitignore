@@ -37,8 +37,9 @@ Thumbs.db
 /docs
 /benchmark
 
-#Inputs and Answers files
-**/*.txt
+# Puzzle inputs and answers
+/inputs/
+/answers/
 
 # Nix Build directory (nix build)
 /result
