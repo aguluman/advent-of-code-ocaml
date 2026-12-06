@@ -4,7 +4,7 @@
 
 <!-- AOC TILES BEGIN -->
 <h1 align="center">
-  Advent of Code - 84/560 ⭐
+  Advent of Code - 84/562 ⭐
 </h1>
 <h1 align="center">
   2026 - 10 ⭐ - OCaml

@@ -40,26 +40,27 @@ let document input =
     repetition matches every known colour in [barcode].
 
     A period [p] works when all known positions with the same remainder modulo
-    [p] agree on their colour. Period [p = length] always works because every
-    position then has its own slot, so the search terminates. *)
+    [p] agree on their colour. The [reference] argument below carries that
+    colour through each residue class, so the check is a single pure pass.
+    Period [p = length] always works because every position then has its own
+    slot, so the search terminates. *)
 let smallest_period barcode =
   let length = Array.length barcode in
   let consistent period =
-    let slots = Array.make period None in
-    let rec check position =
-      if position = length then true
-      else
-        match barcode.(position) with
-        | None -> check (position + 1)
-        | Some colour -> (
-            let slot = position mod period in
-            match slots.(slot) with
-            | None ->
-                slots.(slot) <- Some colour;
-                check (position + 1)
-            | Some known -> known = colour && check (position + 1))
-    in
-    check 0
+    Array.init period (fun residue ->
+        let rec scan position reference =
+          if position >= length then true
+          else
+            match barcode.(position) with
+            | None -> scan (position + period) reference
+            | Some colour -> (
+                match reference with
+                | None -> scan (position + period) (Some colour)
+                | Some known ->
+                    known = colour && scan (position + period) reference)
+        in
+        scan residue None)
+    |> Array.for_all Fun.id
   in
   let rec search period =
     if period >= length || consistent period then period else search (period + 1)

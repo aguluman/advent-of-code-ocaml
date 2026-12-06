@@ -42,6 +42,15 @@ let index = function
   | Blue -> 4
   | Violet -> 5
 
+(** Colours are ordered by their position in the cycle. The map gives a
+    persistent histogram, so counting and consuming instructions never mutate
+    shared state. *)
+module ColorMap = Map.Make (struct
+  type t = color
+
+  let compare left right = Int.compare (index left) (index right)
+end)
+
 (** [distance ~from target] is the number of waypoints from [from] to the next
     [target] waypoint. It is always between 1 and 6: asking for the colour the
     robot is already on moves a full cycle. *)
@@ -57,15 +66,17 @@ let travel program =
     (Red, 0) program
   |> snd
 
-(** Every colour, in track order. *)
-let all = [ Red; Orange; Yellow; Green; Blue; Violet ]
-
-(** [count program] is a histogram of how many times each colour occurs, with
-    slot [index c] holding the count for [c]. *)
+(** [count program] is a histogram of how many times each colour occurs. Colours
+    that never occur have no entry, so they count as zero. *)
 let count program =
-  let counts = Array.make 6 0 in
-  List.iter (fun c -> counts.(index c) <- counts.(index c) + 1) program;
-  counts
+  List.fold_left
+    (fun counts colour ->
+      ColorMap.update colour
+        (function
+          | None -> Some 1
+          | Some occurrences -> Some (occurrences + 1))
+        counts)
+    ColorMap.empty program
 
 (** [farthest counts here] is the remaining colour that moves furthest from
     [here].
@@ -76,29 +87,38 @@ let count program =
 
     @raise Failure if no instruction remains. *)
 let farthest counts here =
-  match List.filter (fun c -> counts.(index c) > 0) all with
+  match ColorMap.bindings counts with
   | [] -> failwith "no instructions left"
-  | first :: rest ->
+  | (first, _) :: rest ->
       List.fold_left
-        (fun best c ->
-          if distance ~from:here c > distance ~from:here best then c else best)
+        (fun best (colour, _) ->
+          if distance ~from:here colour > distance ~from:here best then colour
+          else best)
         first rest
+
+(** [use counts colour] removes one [colour] from the histogram. A colour that
+    reaches zero disappears, so [ColorMap.bindings] only lists instructions that
+    are still available. *)
+let use counts colour =
+  ColorMap.update colour
+    (function
+      | Some 1 | None -> None
+      | Some occurrences -> Some (occurrences - 1))
+    counts
 
 (** [rearrange program] is the total distance travelled when the robot always
     takes, from those instructions not yet used, the colour that moves it
-    furthest. The histogram is local to this call, so the greedy walk is the
-    only state that matters. *)
+    furthest. *)
 let rearrange program =
-  let counts = count program in
-  let rec go here remaining total =
+  let rec go here remaining total counts =
     if remaining = 0 then total
     else
       let next = farthest counts here in
-      let i = index next in
-      counts.(i) <- counts.(i) - 1;
-      go next (remaining - 1) (total + distance ~from:here next)
+      go next (remaining - 1)
+        (total + distance ~from:here next)
+        (use counts next)
   in
-  go Red (List.length program) 0
+  go Red (List.length program) 0 (count program)
 
 (** [parse input] returns the program as a list of colours.
 
