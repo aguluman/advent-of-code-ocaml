@@ -4,10 +4,10 @@
 
 <!-- AOC TILES BEGIN -->
 <h1 align="center">
-  Advent of Code - 84/562 ⭐
+  Advent of Code - 85/562 ⭐
 </h1>
 <h1 align="center">
-  2026 - 10 ⭐ - OCaml
+  2026 - 11 ⭐ - OCaml
 </h1>
 <a href="2026/day01/day01.ml">
   <img src=".aoc_tiles/tiles/2026/01.gif" width="203px">
@@ -23,6 +23,9 @@
 </a>
 <a href="2026/day05/day05.ml">
   <img src=".aoc_tiles/tiles/2026/05.gif" width="203px">
+</a>
+<a href="2026/day06/day06.ml">
+  <img src=".aoc_tiles/tiles/2026/06.gif" width="203px">
 </a>
 <h1 align="center">
   2025 - 24 ⭐ - OCaml
