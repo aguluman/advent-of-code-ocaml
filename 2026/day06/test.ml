@@ -15,10 +15,9 @@ let make_part1_test name expected_output input =
   name >:: fun _ ->
   assert_equal expected_output (part1 input) ~printer:string_of_int
 
-(** Helper function to create test cases for part2 *)
-let make_part2_test name expected_output input =
-  name >:: fun _ ->
-  assert_equal expected_output (part2 input) ~printer:Int64.to_string
+(** Helper function to create test cases for part2 Printer for coordinate
+    answers. *)
+let point_printer (x, y) = Printf.sprintf "%d,%d" x y
 
 (** [reverse_lines text] keeps the same edges but reverses the line order. *)
 let reverse_lines text =
@@ -65,7 +64,16 @@ let part1_tests =
   ]
 
 (** Part 2 test cases *)
-let part2_tests = [ make_part2_test "example_part2" 0L example_input ]
+let part2_tests =
+  [
+    ( "example_part2" >:: fun _ ->
+      assert_equal (12, 22)
+        (orient
+           ~anchors:[ (1, (11, 20)); (2, (10, 22)); (3, (12, 20)) ]
+           ~target:7
+           (coordinates (parse example_input)))
+        ~printer:point_printer );
+  ]
 
 (** Complete test suite *)
 let suite =
@@ -87,7 +95,8 @@ let () =
         let timer_start = Unix.gettimeofday () in
 
         input |> part1 |> Printf.printf "Part 1: %d\n%!";
-        input |> part2 |> Printf.printf "Part 2: %Ld\n%!";
+        let x, y = part2 input in
+        Printf.printf "Part 2: %d,%d\n%!" x y;
 
         Unix.gettimeofday () -. timer_start
         |> Printf.printf "Elapsed time: %.4f seconds\n%!")

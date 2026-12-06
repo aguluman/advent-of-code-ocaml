@@ -6,7 +6,8 @@
     {2 Problem Summary:}
     - {b Part 1:} The manual lists every undirected wire between orthogonally
       adjacent lights. Find the ID of the unique centre light.
-    - {b Part 2:} Not solved yet.
+    - {b Part 2:} Rotate or reflect the grid so lights 1, 2 and 3 land on their
+      given coordinates, then find light 2026.
 
     See details at:
     {{:https://adventofcode.com/2026/day/6} Advent of Code 2026, Day 06} *)
@@ -150,6 +151,114 @@ let centre graph =
           | [] -> failwith "no single cantre light"
           | _ -> failwith "more than one centre light"))
 
+(** [frame graph] returns a corner [c], the two corners [p] and [q] adjacent to
+    it, and the side length minus one. *)
+let frame graph =
+  match corners graph with
+  | [] -> failwith "no corner light: not a square grid"
+  | c :: _ -> (
+      let from_c = distance graph c in
+      let farthest =
+        List.fold_left
+          (fun best light ->
+            match best with
+            | None -> Some light
+            | Some current -> (
+                match
+                  (IntMap.find_opt light from_c, IntMap.find_opt current from_c)
+                with
+                | Some distance, Some best_distance
+                  when distance > best_distance -> Some light
+                | _ -> best))
+          None (corners graph)
+      in
+      let opposite =
+        match farthest with
+        | Some light -> light
+        | None -> failwith "the grid has no opposite corner"
+      in
+      let side =
+        match IntMap.find_opt opposite from_c with
+        | Some distance when distance mod 2 = 0 -> distance / 2
+        | _ -> failwith "the grid is not square"
+      in
+      let adjacent =
+        List.filter
+          (fun light ->
+            light <> c && light <> opposite
+            && IntMap.find_opt light from_c = Some side)
+          (corners graph)
+      in
+      match adjacent with
+      | [ p; q ] -> (c, p, q, side)
+      | _ -> failwith "the grid does not have two adjacent corners")
+
+(** [coordinates graph] places every light on integer grid coordinates. The
+    result is correct up to one of the eight rotations or reflections of the
+    square. *)
+let coordinates graph =
+  let c, p, q, side = frame graph in
+  let from_c = distance graph c in
+  let from_p = distance graph p in
+  let from_q = distance graph q in
+  IntMap.mapi
+    (fun light _ ->
+      let dc = IntMap.find light from_c in
+      let dp = IntMap.find light from_p in
+      let dq = IntMap.find light from_q in
+      ((dc - dp + side) / 2, (dc - dq + side) / 2))
+    graph
+
+(** The eight rotations and reflections of the square grid. *)
+let symmetries =
+  [
+    (fun (x, y) -> (x, y));
+    (fun (x, y) -> (-x, y));
+    (fun (x, y) -> (x, -y));
+    (fun (x, y) -> (-x, -y));
+    (fun (x, y) -> (y, x));
+    (fun (x, y) -> (-y, x));
+    (fun (x, y) -> (y, -x));
+    (fun (x, y) -> (-y, -x));
+  ]
+
+(** [orient ~anchors ~target coordinates] applies the unique rotation or
+    reflection that places each anchor light at its target coordinate, then
+    returns the coordinate of [target]. *)
+let orient ~anchors ~target coordinates =
+  let position light =
+    match IntMap.find_opt light coordinates with
+    | Some point -> point
+    | None -> failwith (Printf.sprintf "missing light ID: %d" light)
+  in
+  let (first, first_target), (second, second_target), (third, third_target) =
+    match anchors with
+    | [ first; second; third ] -> (first, second, third)
+    | _ -> failwith "expected exactly three anchor lights"
+  in
+  let first_base = position first
+  and second_base = position second
+  and third_base = position third in
+  let candidates =
+    List.filter_map
+      (fun transform ->
+        let x, y = transform first_base in
+        let shift_x = fst first_target - x in
+        let shift_y = snd first_target - y in
+        let place point =
+          let x, y = transform point in
+          (x + shift_x, y + shift_y)
+        in
+        if place second_base = second_target && place third_base = third_target
+        then Some place
+        else None)
+      symmetries
+  in
+  match candidates with
+  | [ place ] -> place (position target)
+  | [] -> failwith "the anchors do not determine an orientation"
+  | _ -> failwith "more than one orientation fits the anchors"
+
 (** [part1 input] finds the ID of the light in the middle of the grid.
 
     @param input Raw input string from the puzzle
@@ -161,6 +270,7 @@ let part1 input = centre (parse input)
     @param input Raw input string from the puzzle
     @return Solution for part 2 *)
 let part2 input =
-  let _ = parse input in
-  (* TODO: Implement part 2 solution *)
-  0L
+  orient
+    ~anchors:[ (1, (47, 30)); (2, (29, 59)); (3, (56, 35)) ]
+    ~target:2026
+    (coordinates (parse input))
