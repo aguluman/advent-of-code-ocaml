@@ -1,35 +1,25 @@
 open OUnit2
 open Day_template
 
-(** Example input from the challenge *)
 let example_input = ""
 
-(** Helper function to create test cases for part1 *)
 let make_part1_test name expected_output input =
   name >:: fun _ ->
   assert_equal expected_output (part1 input) ~printer:string_of_int
 
-(** Helper function to create test cases for part2 *)
 let make_part2_test name expected_output input =
   name >:: fun _ ->
   assert_equal expected_output (part2 input) ~printer:Int64.to_string
 
-(** Part 1 test cases *)
 let part1_tests = [ make_part1_test "example_part1" 0 example_input ]
-
-(** Part 2 test cases *)
 let part2_tests = [ make_part2_test "example_part2" 0L example_input ]
 
-(** Complete test suite *)
 let suite =
   "Day_template Test Suite"
   >::: [ "Part 1 Tests" >::: part1_tests; "Part 2 Tests" >::: part2_tests ]
 
-(** Run the tests *)
 let () = run_test_tt_main suite
 
-(** Main entry point - reads input, runs both function parts and prints results
-    with timing *)
 let () =
   try
     let has_input = not (Unix.isatty Unix.stdin) in
